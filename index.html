@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SENTINEL.AI — Static Security Code Auditor</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07090f;--panel:#0d1117;--panel2:#131a24;--border:#1e2d3d;--border2:#263545;
+  --accent:#00e5ff;--accent2:#ff4757;--accent3:#2ed573;--accent4:#ffa502;
+  --text:#c9d8e8;--muted:#4a6175;--dim:#2a3f52;
+  --crit:#ff4757;--high:#ff6b35;--med:#ffa502;--low:#2ed573;--info:#00e5ff;
+}
+html,body{height:100%;font-family:'JetBrains Mono',monospace;background:var(--bg);color:var(--text);font-size:13px;line-height:1.5}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--dim);border-radius:3px}
+
+.app{display:flex;flex-direction:column;height:100vh;min-height:600px}
+
+/* NAV STRIP */
+.site-nav{display:flex;align-items:center;gap:1.5rem;padding:.45rem 1.2rem;background:rgba(7,9,15,.95);border-bottom:1px solid rgba(0,229,255,.08)}
+.site-nav a{font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-decoration:none;transition:color .2s}
+.site-nav a:hover{color:var(--accent)}
+.site-nav a.back{color:var(--accent);display:flex;align-items:center;gap:.3rem}
+.site-nav-sep{width:1px;height:12px;background:var(--border)}
+
+.topbar{display:flex;align-items:center;gap:1rem;padding:.6rem 1.2rem;background:var(--panel);border-bottom:1px solid var(--border);flex-shrink:0}
+.logo{font-family:'Syne',sans-serif;font-size:.95rem;font-weight:800;color:var(--accent);letter-spacing:.05em;white-space:nowrap}
+.logo span{color:var(--text);opacity:.5}
+.topbar-mid{flex:1;display:flex;align-items:center;gap:.5rem;overflow:hidden;flex-wrap:wrap}
+.badge-pill{font-size:.6rem;padding:2px 7px;border-radius:10px;border:1px solid;white-space:nowrap;font-weight:700;letter-spacing:.06em}
+.badge-critical{color:var(--crit);border-color:var(--crit);background:rgba(255,71,87,.1)}
+.badge-high{color:var(--high);border-color:var(--high);background:rgba(255,107,53,.1)}
+.badge-medium{color:var(--med);border-color:var(--med);background:rgba(255,165,2,.1)}
+.badge-low{color:var(--low);border-color:var(--low);background:rgba(46,213,115,.1)}
+.badge-info{color:var(--info);border-color:var(--info);background:rgba(0,229,255,.1)}
+
+.main{display:flex;flex:1;overflow:hidden}
+.sidebar{width:290px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+.content{flex:1;overflow-y:auto;padding:1.5rem}
+
+.tabs{display:flex;border-bottom:1px solid var(--border)}
+.tab{padding:.55rem .9rem;font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:.2s;white-space:nowrap}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab:hover:not(.active){color:var(--text)}
+
+.input-section{padding:1rem;display:flex;flex-direction:column;gap:.8rem;flex:1;overflow-y:auto}
+.label{font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:.3rem}
+.inp{width:100%;background:var(--panel2);border:1px solid var(--border);border-radius:3px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:.72rem;padding:.5rem .7rem;outline:none;transition:border-color .2s}
+.inp:focus{border-color:var(--accent)}
+.inp::placeholder{color:var(--muted)}
+textarea.inp{resize:vertical;min-height:160px;font-size:.7rem}
+.divrow{display:flex;align-items:center;gap:.5rem;color:var(--muted);font-size:.6rem}
+.divrow::before,.divrow::after{content:'';flex:1;height:1px;background:var(--border)}
+.upload-zone{border:1px dashed var(--border2);border-radius:4px;padding:1.4rem;text-align:center;cursor:pointer;transition:.2s;background:rgba(0,229,255,.02)}
+.upload-zone:hover{border-color:var(--accent);background:rgba(0,229,255,.05)}
+.upload-zone-text{font-size:.65rem;color:var(--muted)}
+.upload-zone-text span{color:var(--accent)}
+#fileInput{display:none}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;padding:.55rem 1rem;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:.72rem;font-weight:700;letter-spacing:.06em;cursor:pointer;transition:.2s;border:none;white-space:nowrap}
+.btn-primary{background:var(--accent);color:#000}
+.btn-primary:hover{background:#26f5ff;transform:translateY(-1px)}
+.btn-primary:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.btn-outline{background:transparent;border:1px solid var(--border2);color:var(--text)}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent)}
+.btn-sm{padding:.35rem .7rem;font-size:.65rem}
+.btn-full{width:100%}
+
+.findings-list{flex:1;overflow-y:auto;padding:.5rem}
+.finding-item{padding:.6rem .8rem;border-radius:3px;cursor:pointer;border-left:2px solid transparent;transition:.15s;margin-bottom:2px}
+.finding-item:hover{background:var(--panel2)}
+.finding-item.active{background:var(--panel2);border-right: 1px solid var(--border)}
+.finding-item.sev-Critical{border-left-color:var(--crit)}
+.finding-item.sev-High{border-left-color:var(--high)}
+.finding-item.sev-Medium{border-left-color:var(--med)}
+.finding-item.sev-Low{border-left-color:var(--low)}
+.fi-top{display:flex;align-items:center;gap:.4rem;margin-bottom:.2rem}
+.fi-title{font-size:0.72rem;font-weight:700;color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fi-file{font-size:.6rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fi-line{font-size:.6rem;color:var(--dim)}
+
+.summary-bar{display:flex;align-items:center;gap:1.2rem;padding:.7rem 1rem;background:var(--panel);border:1px solid var(--border);border-radius:4px;margin-bottom:1.2rem;flex-wrap:wrap}
+.sumstat{display:flex;flex-direction:column;align-items:center;min-width:50px}
+.sumstat-n{font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;line-height:1}
+.sumstat-l{font-size:.55rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:2px}
+.sum-sep{width:1px;height:36px;background:var(--border);flex-shrink:0}
+
+.finding-card{background:var(--panel);border:1px solid var(--border);border-radius:4px;margin-bottom:1.2rem;overflow:hidden}
+.fc-header{padding:.8rem 1rem;background:var(--panel2);border-bottom:1px solid var(--border);display:flex;align-items:flex-start;gap:.8rem}
+.fc-header-info{flex:1;min-width:0}
+.fc-title{font-family:'Syne',sans-serif;font-size:.95rem;font-weight:700;color:var(--text);margin-bottom:.25rem}
+.fc-meta{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.fc-file{font-size:.65rem;color:var(--accent);font-weight:500}
+.fc-line{font-size:.65rem;color:var(--muted)}
+.fc-body{padding:1rem}
+.fc-section{margin-bottom:1.2rem}
+.fc-section-title{font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:.4rem;display:flex;align-items:center;gap:.4rem}
+.fc-section-title::before{content:'';width:12px;height:1px;background:var(--muted)}
+.fc-text{font-size:.75rem;color:var(--text);line-height:1.65;opacity:.85}
+
+.code-block{background:var(--bg);border:1px solid var(--border);border-radius:3px;overflow:auto;position:relative}
+.code-block pre{padding:.8rem 1rem;font-size:.7rem;line-height:1.6;font-family:'JetBrains Mono',monospace;color:var(--text)}
+.code-block-label{position:absolute;top:.4rem;right:.5rem;font-size:.55rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);opacity:.6}
+.line-vuln{background:rgba(255,71,87,.12);display:block;margin:0 -1rem;padding:0 1rem;border-left:2px solid var(--crit)}
+
+.exploit-box{background:rgba(255,71,87,.05);border:1px solid rgba(255,71,87,.2);border-radius:3px;padding:.8rem 1rem}
+.exploit-box .fc-text{color:#ff9aa2}
+
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4rem 2rem;gap:1rem;text-align:center;height:100%}
+.empty-icon{font-size:2.5rem;opacity:.2}
+.empty-title{font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;color:var(--text);opacity:.4}
+.empty-sub{font-size:.7rem;color:var(--muted);max-width:280px;line-height:1.6}
+
+.scan-progress{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3rem 2rem;gap:1.2rem;text-align:center}
+.progress-ring{width:60px;height:60px;position:relative}
+.progress-ring svg{transform:rotate(-90deg)}
+.progress-ring circle{fill:none;stroke-width:3}
+.progress-ring .track{stroke:var(--dim)}
+.progress-ring .fill{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .3s}
+.scan-step{font-size:.7rem;color:var(--accent);animation:blink 1.2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:.6}50%{opacity:1}}
+.scan-log{font-size:.65rem;color:var(--muted);max-width:400px;text-align:left;background:var(--panel);border:1px solid var(--border);border-radius:3px;padding:.6rem .8rem;max-height:130px;overflow-y:auto;width:100%}
+.log-line{margin-bottom:2px}
+.log-line.ok{color:var(--low)}
+.log-line.warn{color:var(--med)}
+.log-line.err{color:var(--crit)}
+.log-line.info{color:var(--info)}
+
+.statusbar{display:flex;align-items:center;gap:1rem;padding:.3rem 1rem;background:var(--panel);border-top:1px solid var(--border);font-size:.6rem;color:var(--muted);flex-shrink:0}
+.status-dot{width:6px;height:6px;border-radius:50%;background:var(--low)}
+.status-dot.scanning{background:var(--accent);animation:blink 1s infinite}
+.ml-auto{margin-left:auto}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="site-nav">
+  <a href="#" class="back" onclick="resetApp()">← Reset Workspace</a>
+  <div class="site-nav-sep"></div>
+  <a href="#" onclick="resetApp()">Workspace</a>
+</div>
+
+<div class="topbar">
+  <div class="logo">SENTINEL<span>.AI</span></div>
+  <div class="topbar-mid" id="topbarStats" style="display:none"></div>
+  <button class="btn btn-outline btn-sm" id="resetBtn" onclick="resetApp()" style="display:none">↩ New Audit</button>
+</div>
+
+<div class="main">
+  <div class="sidebar">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('input')" id="tab-input">Source Target</div>
+      <div class="tab" onclick="switchTab('findings')" id="tab-findings">Vulnerabilities <span id="findCount" style="opacity:.5"></span></div>
+    </div>
+
+    <div class="input-section" id="panel-input">
+      <div>
+        <div class="label">GitHub Repository URL</div>
+        <input class="inp" id="githubUrl" placeholder="https://github.com/owner/repo">
+      </div>
+
+      <div class="divrow">or</div>
+
+      <div>
+        <div class="label">Upload System Files</div>
+        <div class="upload-zone" onclick="document.getElementById('fileInput').click()">
+          <div class="upload-zone-text">Drop architecture files or <span>browse</span></div>
+          <div class="upload-zone-text" style="margin-top:.25rem;font-size:.58rem" id="uploadStatus">Supports python, node, java, go, c/c++, ruby, php, rust</div>
+        </div>
+        <input type="file" id="fileInput" multiple accept=".py,.js,.ts,.jsx,.tsx,.c,.cpp,.h,.hpp,.java,.go,.rb,.php,.rs,.cs" onchange="handleFileUpload(event)">
+      </div>
+
+      <div class="divrow">or</div>
+
+      <div>
+        <div class="label">Direct Raw Source Code Paste</div>
+        <select class="inp" id="pasteLanguage" style="margin-bottom:.4rem">
+          <option value="python">Python</option>
+          <option value="javascript">JavaScript / TypeScript</option>
+          <option value="c">C / C++</option>
+          <option value="java">Java</option>
+          <option value="go">Go</option>
+          <option value="ruby">Ruby</option>
+          <option value="php">PHP</option>
+          <option value="rust">Rust</option>
+        </select>
+        <textarea class="inp" id="pasteCode" placeholder="Paste source contents here to trace calls directly..."></textarea>
+      </div>
+
+      <button class="btn btn-primary btn-full" id="scanBtn" onclick="startScan()">⚡ Run Static Audit Pipeline</button>
+      <div style="font-size:.6rem;color:var(--muted);text-align:center;margin-top:-.3rem">High-speed deterministic lexical analysis engine</div>
+    </div>
+
+    <div class="findings-list" id="panel-findings" style="display:none"></div>
+  </div>
+
+  <div class="content" id="contentArea">
+    <div class="empty-state">
+      <div class="empty-icon">🛡</div>
+      <div class="empty-title">SENTINEL.AI PURE STATIC ANALYZER</div>
+      <div class="empty-sub">Load code vectors to process code targets instantly. The analyzer will parse arrays across 15 critical target classifications using deterministic regex parsing, tracing syntax bugs, parameter issues, and security flags locally in your browser.</div>
+    </div>
+  </div>
+</div>
+
+<div class="statusbar">
+  <div class="status-dot" id="statusDot"></div>
+  <span id="statusText">Ready Engine</span>
+  <span class="ml-auto">Processing Module: Fully Offline Local Client</span>
+</div>
+
+</div>
+<script>
+// ─── VULN PATTERNS MATRIX (Enriched definitions for standalone processing) ───
+const VULN_PATTERNS = [
+  {
+    id:'sqli',name:'SQL Injection',severity:'Critical',cwe:'CWE-89',
+    explanation:'The application dynamically stitches variables directly into a SQL command structure. This dangerous concatenation breaks the separation between execution logic and parameters, allowing outside variables to alter the query command.',
+    exploit:'An attacker could inject command symbols (like `\' OR \'1\'=\'1`) into inputs to rewrite query execution logic, dump table trees, or modify database information.',
+    patch:'// Use parameterized structures or prepared statements instead of dynamic syntax\ndb.execute("SELECT * FROM users WHERE username = ? AND pass = ?", [user, password]);',
+    patchExplanation:'Parameterization forces data parameters to be evaluated as literals rather than operational command directives.',
+    patterns:[
+      {regex:/(?:execute|query|cursor\.execute|db\.query|connection\.query|mysql_query|pg_query)\s*\(\s*[^)]*(?:\+|\bformat\b|f['"]|%\s*\(|\$\{)[^)]*\)/gi,label:'Dynamic statement calculation identified'},
+      {regex:/(?:SELECT|INSERT|UPDATE|DELETE|DROP|UNION)\s+.*?\+\s*(?:req\.|request\.|params\.|query\.|body\.|input|user)/gi,label:'Raw context interpolation into SQL structure'},
+      {regex:/f['"]\s*(?:SELECT|INSERT|UPDATE|DELETE)\s/gi,label:'Dynamic context f-string SQL initialization'}
+    ]
+  },
+  {
+    id:'xss',name:'Cross-Site Scripting (XSS)',severity:'High',cwe:'CWE-79',
+    explanation:'Untrusted string fields are rendering inside browser view panels without filtering or serialization transformations. This introduces live scripting hooks directly into browser memory.',
+    exploit:'Malicious inputs containing script vectors (e.g., `<script>fetch(...)<\/script>`) will execute in client browser scopes, facilitating token harvesting or UI manipulation.',
+    patch:'// Convert code to use context safe element parameters\nelement.textContent = userSuppliedInput;\n// Or properly encode inputs before injecting raw HTML string content',
+    patchExplanation:'Using innerText or textContent neutralizes tags, rendering scripts safely as literal text strings.',
+    patterns:[
+      {regex:/innerHTML\s*=\s*(?!['"`]\s*<(?:div|span|p))[^;]+(?:req\.|request\.|param|input|user|query|\+)[^;]*/gi,label:'Unfiltered assignment to raw innerHTML element'},
+      {regex:/document\.write\s*\([^)]*(?:req\.|request\.|param|input|user|query)/gi,label:'Execution of unescaped document.write block'},
+      {regex:/eval\s*\([^)]*(?:req\.|request\.|param|input|user|query)/gi,label:'Dynamic execution layer receiving untrusted arguments'}
+    ]
+  },
+  {
+    id:'cmdi',name:'Command Injection',severity:'Critical',cwe:'CWE-78',
+    explanation:'The execution shell layer evaluates untrusted command variables directly. Outside execution calls receive direct access to host architecture operations.',
+    exploit:'An attacker can append terminal breaks or command separators (like `; rm -rf /` or `&& whoami`) to manipulate backend server controls.',
+    patch:'// Rely on rigid input matching lists or direct executable argument arrays\nsubprocess.run(["/usr/bin/tool", argument1, argument2], shell=False);',
+    patchExplanation:'Disabling system shell execution treats arguments as immutable data vectors rather than executable shells.',
+    patterns:[
+      {regex:/(?:os\.system|subprocess\.(?:call|run|Popen|check_output))\s*\([^)]*(?:\+|format|\$\{|%s)[^)]*\)/gi,label:'Host system command array generating dynamically'},
+      {regex:/child_process\.exec\s*\([^)]*(?:req\.|request\.|param|input|\+)/gi,label:'Node environment spawning raw shell string processing'},
+      {regex:/shell_exec\s*\(\s*\$_(?:GET|POST|REQUEST)/gi,label:'PHP script routing parameters directly into execution hooks'}
+    ]
+  },
+  {
+    id:'path',name:'Path Traversal',severity:'High',cwe:'CWE-22',
+    explanation:'File path targets resolve using raw parameters without canonical checking boundaries, enabling users to index file directory paths outside target structures.',
+    exploit:'Passing lookup paths containing escape vectors (e.g., `../../../../etc/passwd`) overrides expected locations to expose internal system files.',
+    patch:'// Resolve path to standard absolute configurations and confirm boundary containment\nconst safePath = path.resolve(baseDir, userInput);\nif (!safePath.startsWith(baseDir)) throw new Error("Traversals forbidden");',
+    patchExplanation:'Enforcing folder scope confirmation rejects attempts to map paths outside specific directories.',
+    patterns:[
+      {regex:/open\s*\([^)]*(?:req\.|request\.|param|input|user|query|body)[^)]*\)/gi,label:'File system opening parameter inputs directly'},
+      {regex:/(?:readFile|writeFile|createReadStream)\s*\([^)]*(?:req\.|request\.|param|input|\+)[^)]*\)/gi,label:'File streaming process handling raw variables'},
+      {regex:/\.\.\/|\.\.\\|%2e%2e%2f/gi,label:'Relative trajectory mapping sequence matching'}
+    ]
+  },
+  {
+    id:'secrets',name:'Hardcoded Secrets',severity:'High',cwe:'CWE-798',
+    explanation:'Cryptographic credentials, token hashes, or API signatures are hardcoded into the source code text. Anyone with repository access can extract these strings.',
+    exploit:'Extracting keys from code text lets actors masquerade as authenticated integrations or infrastructure resources.',
+    patch:'// Pull configurations dynamically out of server environment parameters\nconst apiKey = process.env.SERVICE_API_KEY;',
+    patchExplanation:'Using environment variables separates programmatic flow configurations from static data assets.',
+    patterns:[
+      {regex:/(?:password|passwd|secret|api_key|apikey|token|auth_token|access_token)\s*=\s*['"`][^'"`\s]{8,}['"`]/gi,label:'Credential assignment matching key token signature templates'},
+      {regex:/(?:aws_access_key_id|aws_secret)\s*=\s*['"`][A-Z0-9]{16,}['"`]/gi,label:'AWS identity string match signature located'},
+      {regex:/(?:sk-[a-zA-Z0-9]{32,}|AKIA[A-Z0-9]{16}|ghp_[a-zA-Z0-9]{36})/g,label:'Standard pattern string matching known token formats'},
+      {regex:/(?:BEGIN (?:RSA |EC )?PRIVATE KEY)/gi,label:'Embedded private key asset blocks detected'}
+    ]
+  },
+  {
+    id:'deser',name:'Insecure Deserialization',severity:'Critical',cwe:'CWE-502',
+    explanation:'The parsing pipeline converts byte arrays or object payloads back into object systems without filtering types. The framework can be coerced into triggering unintended object lifecycle hooks.',
+    exploit:'An attacker can format serialized strings to invoke specific executable classes, leading to remote code execution during memory allocation loops.',
+    patch:'// Avoid standard arbitrary parsing engines; utilize structured static layouts like JSON\nconst data = JSON.parse(untrustedPayload);',
+    patchExplanation:'Standard JSON schemas represent configurations purely as parameters without executing programmatic definitions.',
+    patterns:[
+      {regex:/pickle\.loads?\s*\([^)]*(?:req\.|request\.|param|input|user|data|body)/gi,label:'Unsafe pickle serialization sequence handling dynamic data'},
+      {regex:/yaml\.load\s*\([^)]*(?!Loader\s*=\s*yaml\.SafeLoader)[^)]*\)/gi,label:'YAML stream processing without specific structural SafeLoader parameters'},
+      {regex:/unserialize\s*\(\s*\$_(2?GET|POST|REQUEST|COOKIE)/gi,label:'PHP stream parsing hook receiving raw global structures'}
+    ]
+  },
+  {
+    id:'crypto',name:'Weak Cryptography',severity:'Medium',cwe:'CWE-327',
+    explanation:'The code leverages broken or deprecated hashing transformations or encryption primitives (like MD5 or DES). These algorithms are vulnerable to high-speed collision matrix mapping.',
+    exploit:'An attacker can reverse token hashes or generate cryptographic collisions to forge authorizations.',
+    patch:'// Leverage robust modern cryptographic protocols\nconst cipher = crypto.createCipheriv("AES-256-GCM", privateKey, initialVector);',
+    patchExplanation:'Transitioning to secure ciphers protects data integrity against collision attacks.',
+    patterns:[
+      {regex:/(?:hashlib\.md5|MD5Digest|MessageDigest\.getInstance\s*\(\s*["']MD5["']\))/gi,label:'MD5 hashing process context trace'},
+      {regex:/(?:hashlib\.sha1|SHA-1|sha1\()/gi,label:'SHA-1 broken hash function structure found'},
+      {regex:/(?:\bDES\b|3DES|TripleDES|RC4|RC2)\b/gi,label:'Legacy cryptographic algorithm matching legacy definition'},
+      {regex:/(?:ECB|\.MODE_ECB)/gi,label:'Cipher running standard insecure ECB mode configuration'},
+      {regex:/(?:Math\.random\(\)|random\.random\(\))\s*.*(?:password|token|secret|key)/gi,label:'Standard predictable seed generation engine utilized inside secure token flow'}
+    ]
+  },
+  {
+    id:'bof',name:'Buffer Overflow',severity:'Critical',cwe:'CWE-120',
+    explanation:'The code copies data strings to a fixed allocation window without evaluating target boundary capacities. Exceeding buffer sizes can corrupt adjacent memory stacks.',
+    exploit:'Overwriting buffer boundaries allows execution paths to hijack return pointers and redirect control flow to shellcode scripts.',
+    patch:'// Enforce precise character copy boundary assertions\nsnprintf(targetBuffer, sizeof(targetBuffer), "%s", sourceInput);',
+    patchExplanation:'Boundary length tracking stops memory writing operations once targets fill completely.',
+    patterns:[
+      {regex:/\bgets\s*\(/gi,label:'Unbounded gets() tracking block processing'},
+      {regex:/\bscanf\s*\(\s*["'][^"']*%s[^"']*["']/gi,label:'Unchecked format parameter mapping template rule matched'},
+      {regex:/\bstrcpy\s*\([^)]+\)/gi,label:'strcpy execution logic missing buffer checking assertions'},
+      {regex:/\bstrcat\s*\([^)]+\)/gi,label:'strcat execution path appending strings without dimension checks'},
+      {regex:/\bsprintf\s*\([^)]*%s/gi,label:'Dynamic sprintf parsing missing maximum character write parameters'}
+    ]
+  },
+  {
+    id:'fmtstr',name:'Format String Vulnerability',severity:'High',cwe:'CWE-134',
+    explanation:'The system passes user-supplied inputs directly into the format argument position of a print engine, allowing attackers to access the memory layout using format tokens.',
+    exploit:'An attacker can pass format specifiers (like `%x` or `%n`) to view data stack maps or overwrite function pointer locations.',
+    patch:'// Ensure format structures specify structural parameters explicitly\nprintf("%s", userInput);',
+    patchExplanation:'Using literal string boundaries prevents parameters from being interpreted as programmatic format operators.',
+    patterns:[
+      {regex:/printf\s*\(\s*(?!["'])[^,)]+\)/gi,label:'Print layout parsing parameter inputs as a direct formatting variable'},
+      {regex:/fprintf\s*\(\s*\w+\s*,\s*(?!["'])[^,)]+\)/gi,label:'File output print hook routing dynamic text into format target maps'}
+    ]
+  },
+  {
+    id:'ssrf',name:'Server-Side Request Forgery',severity:'High',cwe:'CWE-918',
+    explanation:'The application initiates an outbound network request to a destination URL provided by the user, without validating the destination. This allows the server to be used as a proxy to attack internal systems.',
+    exploit:'An attacker can pass loopback addresses or local network targets (e.g., `http://127.0.0.1:8080` or `http://169.254.169.254`) to query internal systems or metadata endpoints.',
+    patch:'// Validate URLs against a strict allowed domain list, or verify ip targets resolve to public addresses\nif (!ALLOWED_DOMAINS.includes(new URL(userInput).hostname)) throw new Error("Blocked Destination");',
+    patchExplanation:'Enforcing a strict allowed list prevents requests from routing to unauthenticated internal endpoints.',
+    patterns:[
+      {regex:/(?:requests\.get|requests\.post|urllib\.request\.urlopen|axios\.get|axios\.post)\s*\([^)]*(?:req\.|request\.|param|input|user|query|body|\+)/gi,label:'Outbound request structure handling untrusted string references'},
+      {regex:/fetch\s*\([^)]*(?:req\.|request\.|param|input|\+)[^)]*\)/gi,label:'Dynamic resource fetch routing data directly to networking protocols'}
+    ]
+  },
+  {
+    id:'xxe',name:'XML External Entity (XXE)',severity:'High',cwe:'CWE-611',
+    explanation:'The XML parsing configuration allows external entity declarations (`DOCTYPE`). This enables the parser to resolve system paths or establish outbound network connections while processing incoming data payloads.',
+    exploit:'An attacker can define malicious entities to leak file assets or open internal server connections.',
+    patch:'// Disable entity parsing features explicitly inside XML configurations\nparser.setFeature("http://xml.org/sax/features/external-general-entities", false);',
+    patchExplanation:'Disabling general entity mappings prevents external file expansion routines from running.',
+    patterns:[
+      {regex:/(?:etree\.parse|minidom\.parseString|SAXParser|DocumentBuilderFactory)\s*\(/gi,label:'XML parsing utility parsing target streams'},
+      {regex:/libxml_disable_entity_loader\s*\(\s*false\s*\)/gi,label:'External resource retrieval functionality enabled inside active parsing options'}
+    ]
+  },
+  {
+    id:'redirect',name:'Open Redirect',severity:'Medium',cwe:'CWE-601',
+    explanation:'The web application redirects user navigation targets using untrusted parameter links without validation, allowing the site to be used in phishing campaigns.',
+    exploit:'Attackers construct links redirecting victims to trusted gateways that forward them to malicious landing pages.',
+    patch:'// Restrict redirection pathways to absolute relative links or specific domain allowed lists\nif (targetUrl.startsWith("/")) { res.redirect(targetUrl); }',
+    patchExplanation:'Restricting redirects to local application paths stops browsers from navigating to external third-party domains.',
+    patterns:[
+      {regex:/(?:redirect|header\s*\(\s*['"]Location:)[^;]*(?:req\.|request\.|param|input|query|\$_GET|\$_POST)/gi,label:'Navigation relocation payload routing raw values'},
+      {regex:/res\.redirect\s*\([^)]*(?:req\.|request\.|param|query)/gi,label:'Express web application pipeline routing raw parameter links'}
+    ]
+  },
+  {
+    id:'idor',name:'Insecure Direct Object Reference',severity:'Medium',cwe:'CWE-639',
+    explanation:'Database lookups use record identifiers directly without validating if the current user has permission to access those specific records.',
+    exploit:'An attacker can alter parameter IDs (e.g., changing `?id=1001` to `?id=1002`) to view other user profiles or records.',
+    patch:'// Scope record retrieval queries to the authenticated user session context\nconst record = await DB.findOne({ id: recordId, ownerId: session.userId });',
+    patchExplanation:'Tying record lookup logic to verified session identifiers guarantees data isolation between users.',
+    patterns:[
+      {regex:/(?:findById|find_by_id|get_object_or_404)\s*\([^)]*(?:req\.|request\.|param|query|body)/gi,label:'Direct entity database mapping using dynamic parameters'},
+      {regex:/WHERE\s+id\s*=\s*(?:\$|:|\?)?\s*(?:req\.|request\.|params\.|query\.)/gi,label:'Database language parameter lookup querying dynamic inputs'}
+    ]
+  },
+  {
+    id:'proto',name:'Prototype Pollution',severity:'Medium',cwe:'CWE-1321',
+    explanation:'The application recursively copies object inputs into existing JavaScript object trees without sanitizing key names, allowing properties to overwrite global prototypes.',
+    exploit:'An attacker can inject properties like `__proto__.isAdmin = true` to alter application flow variables across all objects.',
+    patch:'// Sanitize keys before merging, or initialize objects using null maps\nconst cleanMap = Object.create(null);',
+    patchExplanation:'Objects initialized without standard prototypes are immune to inheritance pollution exploits.',
+    patterns:[
+      {regex:/(?:__proto__|constructor\.prototype)\s*\[/gi,label:'Prototype property mapping reference localized'},
+      {regex:/Object\.assign\s*\(\s*\{\s*\}\s*,\s*(?:req\.|request\.|body|param|query)/gi,label:'Object merge operation handling unsanitized inputs'}
+    ]
+  },
+  {
+    id:'debug',name:'Debug Mode / Sensitive Logging',severity:'Medium',cwe:'CWE-489',
+    explanation:'The code leaves runtime debugging utilities active or logs credential variables to standard output channels, risking information exposure.',
+    exploit:'System logs can expose authorization tokens or internal diagnostic paths to unauthenticated users.',
+    patch:'// Disable trace settings inside production configurations\napp.config["DEBUG"] = False;',
+    patchExplanation:'Enforcing structural production log filters prevents data exposure across log archives.',
+    patterns:[
+      {regex:/(?:DEBUG\s*=\s*True|app\.run\s*\([^)]*debug\s*=\s*True)/gi,label:'Debug runtime processing mode active inside production configurations'},
+      {regex:/(?:console\.log|print\s*\(|logging\.debug)\s*\([^)]*(?:password|secret|key|token|auth)/gi,label:'Logging event processing sensitive object parameters'}
+    ]
+  }
+];
+
+// ─── RUNTIME STATE ────────────────────────────────────────────────────────────
+let state={files:[],uploadedFiles:[],findings:[],selectedFinding:null,scanning:false};
+
+// ─── STATIC REGEX PROCESSING ENGINE ───────────────────────────────────────────
+function runStaticAnalysis(files){
+  const hits=[];
+  for(const file of files){
+    const lines=file.content.split('\n');
+    for(const vuln of VULN_PATTERNS){
+      for(const pat of vuln.patterns){
+        const rx=new RegExp(pat.regex.source,pat.regex.flags);
+        let m;
+        while((m=rx.exec(file.content))!==null){
+          const before=file.content.slice(0,m.index);
+          const lineNum=before.split('\n').length;
+          const key=`${file.name}:${lineNum}:${vuln.id}`;
+          if(hits.find(h=>h.key===key))continue;
+          const start=Math.max(0,lineNum-3);
+          const end=Math.min(lines.length-1,lineNum+5);
+          
+          hits.push({
+            key,id:Math.random().toString(36).slice(2,11),
+            vulnId:vuln.id,name:vuln.name,severity:vuln.severity,cwe:vuln.cwe,
+            patternLabel:pat.label,file:file.name,language:file.language,
+            line:lineNum,
+            explanation:vuln.explanation,
+            exploit:vuln.exploit,
+            patch:vuln.patch,
+            patchExplanation:vuln.patchExplanation,
+            snippet:lines.slice(start,end+1).map((t,i)=>({n:start+i+1,text:t,vuln:(start+i)===lineNum-1})),
+            match:m[0].slice(0,120)
+          });
+        }
+      }
+    }
+  }
+  const sevOrder={Critical:0,High:1,Medium:2,Low:3};
+  return hits.sort((a,b)=>sevOrder[a.severity]-sevOrder[b.severity]);
+}
+
+// ─── GITHUB API FETCHING INTEGRATION ──────────────────────────────────────────
+async function fetchGithubFiles(url){
+  const match=url.match(/github\.com\/([^/]+)\/([^/\s?#]+)/);
+  if(!match)throw new Error('Invalid GitHub URL structure — expected format: https://github.com/owner/repo');
+  const[,owner,repo]=match;
+  addLog(`Requesting directory tree maps for ${owner}/${repo}...`,'info');
+  const treeResp=await fetch(`https://api.github.com/repos/${owner}/${repo}/git/trees/HEAD?recursive=1`);
+  if(!treeResp.ok)throw new Error(`GitHub registry returned status ${treeResp.status}. Access denied or repo is private.`);
+  const tree=await treeResp.json();
+  const exts=['py','js','ts','jsx','tsx','c','cpp','h','hpp','java','go','rb','php','rs','cs'];
+  const codeFiles=(tree.tree||[]).filter(f=>f.type==='blob'&&exts.some(e=>f.path.endsWith('.'+e))&&f.size<150000).slice(0,40);
+  addLog(`Located ${codeFiles.length} code parsing candidates...`,'ok');
+  const files=[];
+  for(const f of codeFiles){
+    try{
+      const r=await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/HEAD/${f.path}`);
+      if(!r.ok)continue;
+      const content=await r.text();
+      const ext=f.path.split('.').pop().toLowerCase();
+      files.push({name:f.path,content,language:ext});
+      addLog(`✓ Synchronized source: ${f.path}`,'ok');
+    }catch(e){addLog(`⚠ Failed data fetch: ${f.path}`,'warn');}
+  }
+  return files;
+}
+
+// ─── FILE UPLOAD HANDLING ─────────────────────────────────────────────────────
+function handleFileUpload(evt){
+  state.uploadedFiles=Array.from(evt.target.files);
+  document.getElementById('uploadStatus').textContent=`Loaded ${state.uploadedFiles.length} files to workspace matrix. Ready to execute.`;
+}
+
+// ─── MONITORING CONSOLE UTILITIES ─────────────────────────────────────────────
+let logEl=null;
+function initLog(){logEl=document.createElement('div');logEl.className='scan-log';return logEl;}
+function addLog(msg,type='info'){
+  if(!logEl)return;
+  const d=document.createElement('div');
+  d.className=`log-line ${type}`;
+  d.textContent=`[${new Date().toLocaleTimeString('en',{hour12:false})}] ${msg}`;
+  logEl.appendChild(d);
+  logEl.scrollTop=logEl.scrollHeight;
+}
+
+function setStatus(cls, text) {
+  const dot = document.getElementById('statusDot');
+  dot.className = `status-dot ${cls}`;
+  document.getElementById('statusText').textContent = text;
+}
+
+// ─── ENGINE CONTROL PIPELINE ──────────────────────────────────────────────────
+async function startScan(){
+  const githubUrl=document.getElementById('githubUrl').value.trim();
+  const pasteCode=document.getElementById('pasteCode').value.trim();
+  let inputMode=githubUrl?'github':state.uploadedFiles.length?'upload':pasteCode?'paste':null;
+  if(!inputMode){alert('Please provide code to analyze: enter a GitHub repository link, upload source files, or paste a code block.');return;}
+
+  state.scanning=true;
+  setStatus('scanning','Executing analysis pipeline...');
+  document.getElementById('scanBtn').disabled=true;
+
+  const content=document.getElementById('contentArea');
+  logEl=null;
+  const log=initLog();
+  content.innerHTML='';
+  const prog=document.createElement('div');
+  prog.className='scan-progress';
+  prog.innerHTML=`<div class="progress-ring"><svg viewBox="0 0 60 60" width="60" height="60"><circle class="track" cx="30" cy="30" r="26" stroke-dasharray="163" stroke-dashoffset="0"/><circle class="fill" id="progCircle" cx="30" cy="30" r="26" stroke-dasharray="163" stroke-dashoffset="163"/></svg></div><div class="scan-step" id="scanStep">Initializing Lexer...</div>`;
+  prog.appendChild(log);
+  content.appendChild(prog);
+
+  function setP(pct,label){
+    const c=document.getElementById('progCircle');
+    if(c)c.style.strokeDashoffset=163-(163*pct/100);
+    const s=document.getElementById('scanStep');
+    if(s)s.textContent=label;
+  }
+
+  try{
+    setP(15,'Mapping memory vectors...');
+    addLog('Loading files...','info');
+    let files=[];
+
+    if(inputMode==='github'){
+      files=await fetchGithubFiles(githubUrl);
+    } else if(inputMode==='upload'){
+      addLog(`Parsing uploaded file buffers (${state.uploadedFiles.length} items)...`,'info');
+      for(const f of state.uploadedFiles){
+        const c=await f.text();
+        const ext=f.name.split('.').pop().toLowerCase();
+        files.push({name:f.name,content:c,language:ext});
+        addLog(`✓ Processed into mapping array: ${f.name}`,'ok');
+      }
+    } else {
+      const lang=document.getElementById('pasteLanguage').value;
+      files=[{name:`scratch_pad.${lang === 'javascript' ? 'js' : 'src'}`,content:pasteCode,language:lang}];
+      addLog(`Direct code block loaded successfully (${pasteCode.length} bytes)`,'ok');
+    }
+
+    if(!files.length)throw new Error('Analysis canceled: 0 files matched parameters.');
+    state.files=files;
+
+    setP(50,'Evaluating pattern matching matrices...');
+    addLog('Searching for syntax bugs across 15 classification filters...','info');
+    await new Promise(r=>setTimeout(r,250)); // Simulating processing tick
+    
+    const findings=runStaticAnalysis(files);
+    addLog(`Analysis complete. Found ${findings.length} matches.`,findings.length?'warn':'ok');
+
+    setP(90,'Assembling diagnostic reports...');
+    state.findings=findings;
+    await new Promise(r=>setTimeout(r,200));
+    renderResults();
+
+  }catch(e){
+    addLog(`Execution stopped: ${e.message}`,'err');
+    setP(0,'Failure');
+    setStatus('error',`Runtime Failure: ${e.message}`);
+    document.getElementById('scanBtn').disabled=false;
+    state.scanning=false;
+  }
+}
+
+// ─── TAB NAVIGATION LAYER ─────────────────────────────────────────────────────
+function switchTab(target) {
+  document.getElementById('tab-input').classList.toggle('active', target === 'input');
+  document.getElementById('tab-findings').classList.toggle('active', target === 'findings');
+  
+  document.getElementById('panel-input').style.display = target === 'input' ? 'flex' : 'none';
+  document.getElementById('panel-findings').style.display = target === 'findings' ? 'block' : 'none';
+}
+
+function resetApp() {
+  state = {files:[],uploadedFiles:[],findings:[],selectedFinding:null,scanning:false};
+  document.getElementById('githubUrl').value = '';
+  document.getElementById('pasteCode').value = '';
+  document.getElementById('fileInput').value = '';
+  document.getElementById('uploadStatus').textContent = 'Supports python, node, java, go, c/c++, ruby, php, rust';
+  document.getElementById('topbarStats').style.display = 'none';
+  document.getElementById('resetBtn').style.display = 'none';
+  document.getElementById('findCount').textContent = '';
+  
+  document.getElementById('contentArea').innerHTML = `
+    <div class="empty-state">
+      <div class="empty-icon">🛡</div>
+      <div class="empty-title">SENTINEL.AI PURE STATIC ANALYZER</div>
+      <div class="empty-sub">Load code vectors to process code targets instantly. The analyzer will parse arrays across 15 critical target classifications using deterministic regex parsing, tracing syntax bugs, parameter issues, and security flags locally in your browser.</div>
+    </div>`;
+    
+  switchTab('input');
+  setStatus('ready', 'Ready Engine');
+}
+
+// ─── DIAGNOSTIC DISPLAY AND RENDERING ─────────────────────────────────────────
+function renderResults(){
+  state.scanning=false;
+  document.getElementById('scanBtn').disabled=false;
+  document.getElementById('resetBtn').style.display='';
+  
+  const findings = state.findings;
+  const counts={Critical:0,High:0,Medium:0,Low:0};
+  findings.forEach(f=>{ if(counts[f.severity]!==undefined) counts[f.severity]++; });
+
+  const topbar=document.getElementById('topbarStats');
+  topbar.style.display='flex';
+  topbar.innerHTML=['Critical','High','Medium','Low'].filter(s=>counts[s])
+    .map(s=>`<span class="badge-pill badge-${s.toLowerCase()}">${counts[s]} ${s}</span>`).join('');
+
+  document.getElementById('findCount').textContent = findings.length ? `(${findings.length})` : '(0)';
+  
+  const listEl = document.getElementById('panel-findings');
+  if(!findings.length) {
+    listEl.innerHTML = `<div style="padding:1.5rem; text-align:center; color:var(--muted)">0 structural vulnerabilities discovered.</div>`;
+    document.getElementById('contentArea').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon" style="color:var(--low); opacity:1">✓</div>
+        <div class="empty-title">Audit Completed</div>
+        <div class="empty-sub">No known code syntax anomalies matched the scanning signature guidelines.</div>
+      </div>`;
+    switchTab('findings');
+    setStatus('ready', 'Scan Finished: Secure');
+    return;
+  }
+
+  listEl.innerHTML = findings.map(f => `
+    <div class="finding-item sev-${f.severity}" id="f-${f.id}" onclick="selectFinding('${f.id}')">
+      <div class="fi-top">
+        <div class="fi-title">${f.name}</div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:2px">
+        <div class="fi-file">${f.file.split('/').pop()}</div>
+        <div class="fi-line">Line ${f.line}</div>
+      </div>
+    </div>
+  `).join('');
+
+  switchTab('findings');
+  selectFinding(findings[0].id);
+  setStatus('ready', `Audit completed successfully. Found ${findings.length} items.`);
+}
+
+function selectFinding(id) {
+  const finding = state.findings.find(f => f.id === id);
+  if(!finding) return;
+
+  state.selectedFinding = finding;
+  document.querySelectorAll('.finding-item').forEach(el => el.classList.remove('active'));
+  const activeItem = document.getElementById(`f-${id}`);
+  if(activeItem) activeItem.classList.add('active');
+
+  const escapeHTML = str => str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  const snippetRows = finding.snippet.map(l => {
+    return `<div class="${l.vuln ? 'line-vuln' : ''}">${String(l.n).padStart(4)} | ${escapeHTML(l.text)}</div>`;
+  }).join('');
+
+  document.getElementById('contentArea').innerHTML = `
+    <div class="summary-bar">
+      <div class="sumstat">
+        <div class="sumstat-n" style="color:var(--${finding.severity.toLowerCase()})">${finding.severity}</div>
+        <div class="sumstat-l">Classification</div>
+      </div>
+      <div class="sum-sep"></div>
+      <div class="sumstat">
+        <div class="sumstat-n">${finding.cwe}</div>
+        <div class="sumstat-l">Registry ID</div>
+      </div>
+      <div class="sum-sep"></div>
+      <div class="sumstat">
+        <div class="sumstat-n">Deterministic</div>
+        <div class="sumstat-l">Match Logic</div>
+      </div>
+    </div>
+
+    <div class="finding-card">
+      <div class="fc-header">
+        <div class="fc-header-info">
+          <div class="fc-title">${finding.name}</div>
+          <div class="fc-meta">
+            <span class="fc-file">${finding.file}</span>
+            <span class="fc-line">Line ${finding.line}</span>
+          </div>
+        </div>
+        <span class="badge-pill badge-${finding.severity.toLowerCase()}">${finding.severity}</span>
+      </div>
+      
+      <div class="fc-body">
+        <div class="fc-section">
+          <div class="fc-section-title">Technical Description</div>
+          <div class="fc-text">${escapeHTML(finding.explanation)}</div>
+        </div>
+
+        <div class="fc-section">
+          <div class="fc-section-title">Context Code Trace</div>
+          <div class="code-block">
+            <span class="code-block-label">${finding.language}</span>
+            <pre><code>${snippetRows}</code></pre>
+          </div>
+          <div class="fc-text" style="margin-top:.4rem; color:var(--crit); font-size:.65rem">
+            🚨 Pattern triggered by: <code>${escapeHTML(finding.match)}</code>
+          </div>
+        </div>
+
+        <div class="fc-section">
+          <div class="fc-section-title">Potential Threat Vector / Exploit Mode</div>
+          <div class="exploit-box">
+            <div class="fc-text">${escapeHTML(finding.exploit)}</div>
+          </div>
+        </div>
+
+        <div class="fc-section">
+          <div class="fc-section-title">Remediation Blueprint / Secure Patch</div>
+          <div class="code-block" style="border-color:rgba(46,213,115,0.25)">
+            <span class="code-block-label" style="color:var(--low)">Compliant Syntax</span>
+            <pre><code style="color:#a8ffb2">${escapeHTML(finding.patch)}</code></pre>
+          </div>
+          <div class="fc-text" style="margin-top:.5rem; font-size:.7rem; opacity:.8">
+            💡 <strong>Fix Logic:</strong> ${escapeHTML(finding.patchExplanation)}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+</script>
+</body>
+</html>
