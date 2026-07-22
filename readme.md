@@ -1,4 +1,4 @@
-**Sentinel** is a high-speed, zero-dependency, client-side Static Application Security Testing (SAST) engine. Built to operate entirely offline, it uses deterministic lexical analysis and regex pattern mapping to trace syntax flaws, parameter exposures, and security vulnerabilities instantly in the browser—guaranteeing 100% data privacy with zero server-side latency.
+**Sentinel** is a high-speed, zero-dependency, client-side Static Application Security Testing (SAST) engine. Built to operate entirely offline, it uses deterministic lexical analysis and regex pattern mapping to trace syntax flaws, parameter exposures, and security vulnerabilities instantly in the browser, guaranteeing 100% data privacy with zero server-side latency.
 
 The project features a full-stack dual architecture: a lightweight **Python/Flask** wrapper for localized desktop deployment, paired with a robust **Vanilla JavaScript** parsing core optimized for edge execution. 
 
