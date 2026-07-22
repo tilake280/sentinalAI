@@ -4,12 +4,12 @@ The project features a full-stack dual architecture: a lightweight **Python/Flas
 
 ---
 
-## 🚀 Live Demo & Deployment
-* **Web Gateway:** [Hosted Live on GitHub Pages](https://tilake280.github.io/EthanTilakWebsite/) (Executed entirely client-side)
+## Live Demo & Deployment
+* **Web Gateway:** [Hosted Live on GitHub Pages](https://tilake280.github.io/EthanTilakWebsite/) (Executed client-side)
 * **Local Workspace:** Spawns via Flask as a native background utility.
 
 ---
 
-## 🛠 Architecture & Technical Overview
+## Architecture & Technical Overview
 
 Sentinel is intentionally engineered with a separation of concerns between static asset distribution and the primary analytical parsing layer.
