@@ -10,4 +10,4 @@ def index():
 if __name__ == "__main__":
     # Runs on http://127.0.0.1:5000
     print("Initializing SENTINEL Local Engine...")
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    app.run(host="127.0.0.1", port=5000, debug=False)
